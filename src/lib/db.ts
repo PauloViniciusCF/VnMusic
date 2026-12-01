@@ -79,6 +79,53 @@ export async function putTrack(track: Track, audio: Blob, cover: Blob | null): P
   await transactionDone(transaction);
 }
 
+/** Guarda apenas os metadados (músicas que ficam na nuvem). */
+export async function putTrackMeta(track: Track): Promise<void> {
+  const db = await openDB();
+  const transaction = db.transaction(TRACKS, 'readwrite');
+  transaction.objectStore(TRACKS).put(track);
+  await transactionDone(transaction);
+}
+
+/** Guarda os metadados de várias músicas numa única transação. */
+export async function putTracksMeta(tracks: Track[]): Promise<void> {
+  if (!tracks.length) return;
+  const db = await openDB();
+  const transaction = db.transaction(TRACKS, 'readwrite');
+  const store = transaction.objectStore(TRACKS);
+  for (const track of tracks) store.put(track);
+  await transactionDone(transaction);
+}
+
+export async function putAudio(id: string, blob: Blob): Promise<void> {
+  const db = await openDB();
+  const transaction = db.transaction(AUDIO, 'readwrite');
+  transaction.objectStore(AUDIO).put({ id, blob });
+  await transactionDone(transaction);
+}
+
+export async function putCover(id: string, blob: Blob): Promise<void> {
+  const db = await openDB();
+  const transaction = db.transaction(COVERS, 'readwrite');
+  transaction.objectStore(COVERS).put({ id, blob });
+  await transactionDone(transaction);
+}
+
+export async function deleteAudio(id: string): Promise<void> {
+  const db = await openDB();
+  const transaction = db.transaction(AUDIO, 'readwrite');
+  transaction.objectStore(AUDIO).delete(id);
+  await transactionDone(transaction);
+}
+
+/** Devolve os ids com áudio guardado localmente, sem carregar os blobs. */
+export async function getLocalAudioIds(): Promise<Set<string>> {
+  const db = await openDB();
+  const store = db.transaction(AUDIO, 'readonly').objectStore(AUDIO);
+  const keys = await requestToPromise(store.getAllKeys() as IDBRequest<IDBValidKey[]>);
+  return new Set(keys.map((key) => String(key)));
+}
+
 export async function getAudio(id: string): Promise<Blob | undefined> {
   const db = await openDB();
   const store = db.transaction(AUDIO, 'readonly').objectStore(AUDIO);

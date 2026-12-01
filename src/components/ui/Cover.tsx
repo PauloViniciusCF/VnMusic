@@ -22,14 +22,20 @@ export function Cover({
   useEffect(() => {
     let active = true;
     setUrl(null);
-    if (!track?.hasCover) return undefined;
-    void getCoverUrl(track.id).then((result) => {
-      if (active) setUrl(result);
+    if (!track) return undefined;
+
+    const remoteUrl = track.coverUrl ?? null;
+    if (!track.hasCover && !remoteUrl) return undefined;
+
+    void getCoverUrl(track.id).then((localUrl) => {
+      if (!active) return;
+      setUrl(localUrl ?? remoteUrl);
     });
+
     return () => {
       active = false;
     };
-  }, [track?.id, track?.hasCover]);
+  }, [track?.id, track?.hasCover, track?.coverUrl]);
 
   const fallback = track ? coverFallback(track.id) : 'from-blue-700/70 to-cyan-500/40';
 

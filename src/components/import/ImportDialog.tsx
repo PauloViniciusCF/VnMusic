@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import {
   CheckCircle2,
+  CloudUpload,
   FileAudio,
   ListMusic,
   Loader2,
@@ -22,12 +23,14 @@ interface ImportDialogProps {
 
 const PHASE_LABEL: Record<ImportProgress['phase'], string> = {
   reading: 'A ler metadados…',
-  saving: 'A guardar no dispositivo…',
+  uploading: 'A enviar para a nuvem…',
+  saving: 'A guardar…',
   done: 'Concluído',
 };
 
 export function ImportDialog({ open, onClose, initialPlaylistId }: ImportDialogProps) {
-  const { playlists, importFiles } = useLibrary();
+  const { playlists, importFiles, cloudConfigured, isOffline } = useLibrary();
+  const useCloud = cloudConfigured && !isOffline;
   const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -120,8 +123,12 @@ export function ImportDialog({ open, onClose, initialPlaylistId }: ImportDialogP
       title={report ? 'Importação concluída' : 'Importar músicas'}
       description={
         report
-          ? 'Resumo da importação para a biblioteca local.'
-          : 'Seleciona vários ficheiros de áudio. As capas, títulos e artistas são lidos automaticamente.'
+          ? useCloud
+            ? 'Resumo da importação para a nuvem e para este dispositivo.'
+            : 'Resumo da importação para este dispositivo.'
+          : useCloud
+            ? 'Seleciona vários ficheiros. São enviados para a nuvem e ficam disponíveis em todos os teus dispositivos.'
+            : 'Seleciona vários ficheiros de áudio. As capas, títulos e artistas são lidos automaticamente.'
       }
       icon={
         <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-400 text-white">
@@ -180,6 +187,7 @@ export function ImportDialog({ open, onClose, initialPlaylistId }: ImportDialogP
                 {report.added} {report.added === 1 ? 'música adicionada' : 'músicas adicionadas'}
               </p>
               <p className="text-xs text-slate-400">
+                {report.uploaded > 0 ? `${report.uploaded} na nuvem · ` : ''}
                 {report.skipped > 0 ? `${report.skipped} ignoradas (já existiam) · ` : ''}
                 {report.failed > 0 ? `${report.failed} com erro` : 'Importação sem erros'}
               </p>
@@ -204,9 +212,27 @@ export function ImportDialog({ open, onClose, initialPlaylistId }: ImportDialogP
             </div>
           ) : null}
 
+          {report.warnings.length ? (
+            <div className="rounded-lg border border-amber-400/20 bg-amber-500/[0.06] p-3">
+              <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                <CloudUpload className="h-3.5 w-3.5" />
+                Avisos da nuvem
+              </p>
+              <ul className="max-h-28 space-y-1 overflow-y-auto text-[11px] leading-relaxed text-amber-200/80">
+                {report.warnings.map((warning, index) => (
+                  <li key={index}>• {warning}</li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-[10px] text-amber-200/60">
+                Podes enviar as músicas locais mais tarde em Definições → Nuvem.
+              </p>
+            </div>
+          ) : null}
+
           <p className="text-[11px] leading-relaxed text-slate-500">
-            As músicas estão agora disponíveis offline neste dispositivo. Podes encontrá-las na
-            biblioteca e criar playlists.
+            {report.uploaded > 0
+              ? 'As músicas estão na nuvem e podem ser ouvidas em streaming em qualquer dispositivo. Usa o botão de download para as guardar offline.'
+              : 'As músicas estão guardadas neste dispositivo. Podes encontrá-las na biblioteca e criar playlists.'}
           </p>
         </div>
       ) : busy ? (
@@ -353,9 +379,13 @@ export function ImportDialog({ open, onClose, initialPlaylistId }: ImportDialogP
             </select>
           </div>
 
-          <p className="text-[11px] leading-relaxed text-slate-500">
-            Os ficheiros são guardados no IndexedDB do navegador e ficam disponíveis offline. Nada
-            é enviado para a internet.
+          <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-500">
+            <CloudUpload className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-400" />
+            {useCloud
+              ? 'O áudio e as capas são enviados para o teu bucket Supabase. Ficam disponíveis por streaming em todos os dispositivos e podes baixá-los para offline.'
+              : cloudConfigured
+                ? 'Estás offline: as músicas ficam guardadas neste dispositivo. Depois podes enviá-las para a nuvem em Definições → Nuvem.'
+                : 'Os ficheiros são guardados no IndexedDB deste navegador. Configura o Supabase para sincronizar entre dispositivos.'}
           </p>
         </div>
       )}

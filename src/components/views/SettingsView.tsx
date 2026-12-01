@@ -1,11 +1,16 @@
 import { useState, type ReactNode } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
+  Cloud,
+  CloudOff,
+  CloudUpload,
   Database,
   Download,
   FileJson,
   HardDrive,
   Info,
+  Loader2,
   MonitorDown,
   RefreshCw,
   ShieldCheck,
@@ -16,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useLibrary } from '../../context/LibraryProvider';
 import { useToast } from '../../context/ToastProvider';
-import { formatBytes, trackCountLabel } from '../../lib/format';
+import { formatBytes, formatRelative, trackCountLabel } from '../../lib/format';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 function Section({
@@ -60,6 +65,12 @@ export function SettingsView() {
     isInstalled,
     promptInstall,
     resetLibrary,
+    cloudConfigured,
+    cloudStatus,
+    lastSyncedAt,
+    syncNow,
+    uploadLocalTracks,
+    downloadedSet,
   } = useLibrary();
   const toast = useToast();
   const [resetOpen, setResetOpen] = useState(false);
@@ -68,6 +79,39 @@ export function SettingsView() {
   const usage = storageInfo?.usage ?? 0;
   const quota = storageInfo?.quota ?? 0;
   const percent = quota > 0 ? Math.min(100, (usage / quota) * 100) : 0;
+  const cloudTracks = tracks.filter((track) => track.audioUrl).length;
+  const localOnlyTracks = tracks.filter((track) => !track.remote).length;
+  const downloadedTracks = tracks.filter((track) => downloadedSet.has(track.id)).length;
+  const cloudBusy = cloudStatus === 'syncing';
+
+  const cloudLabel: Record<typeof cloudStatus, string> = {
+    disabled: 'Modo local',
+    idle: 'Pronta',
+    syncing: 'A sincronizar…',
+    synced: 'Sincronizado',
+    offline: 'Sem internet',
+    error: 'Erro de sincronização',
+  };
+
+  const cloudTone =
+    cloudStatus === 'synced'
+      ? 'border-blue-400/25 bg-blue-500/10 text-blue-300'
+      : cloudStatus === 'error'
+        ? 'border-red-400/25 bg-red-500/10 text-red-300'
+        : cloudStatus === 'offline'
+          ? 'border-amber-400/25 bg-amber-500/10 text-amber-300'
+          : 'border-white/10 bg-white/[0.04] text-slate-300';
+
+  const CloudStatusIcon =
+    cloudStatus === 'synced'
+      ? CheckCircle2
+      : cloudStatus === 'syncing'
+        ? Loader2
+        : cloudStatus === 'error'
+          ? AlertCircle
+          : cloudStatus === 'offline'
+            ? CloudOff
+            : Cloud;
 
   const handleInstall = async () => {
     const outcome = await promptInstall();
@@ -81,16 +125,21 @@ export function SettingsView() {
       app: 'VnMusic',
       version: 1,
       exportedAt: new Date().toISOString(),
-      tracks: tracks.map(({ id, title, artist, album, year, duration, fileName, addedAt }) => ({
-        id,
-        title,
-        artist,
-        album,
-        year,
-        duration,
-        fileName,
-        addedAt,
-      })),
+      tracks: tracks.map(
+        ({ id, title, artist, album, year, duration, fileName, addedAt, audioUrl, coverUrl, remote }) => ({
+          id,
+          title,
+          artist,
+          album,
+          year,
+          duration,
+          fileName,
+          addedAt,
+          audioUrl,
+          coverUrl,
+          remote: Boolean(remote),
+        })
+      ),
       playlists,
       liked,
     };
@@ -116,7 +165,9 @@ export function SettingsView() {
       setResetOpen(false);
     } catch (cause) {
       console.error(cause);
-      toast.error('Não foi possível apagar a biblioteca.');
+      toast.error(
+        cause instanceof Error ? cause.message : 'Não foi possível apagar a biblioteca.'
+      );
     } finally {
       setResetting(false);
     }
@@ -132,7 +183,7 @@ export function SettingsView() {
           Definições
         </h1>
         <p className="mt-1.5 text-sm text-slate-400">
-          Aplicação, armazenamento offline e privacidade.
+          Aplicação, sincronização na nuvem, downloads offline e privacidade.
         </p>
       </header>
 
@@ -194,8 +245,103 @@ export function SettingsView() {
       </Section>
 
       <Section
+        title="Nuvem e sincronização"
+        description={
+          cloudConfigured
+            ? 'As músicas e playlists são sincronizadas com o Supabase e aparecem em todos os dispositivos.'
+            : 'O VnMusic está em modo local. Configura o Supabase para sincronizar músicas e playlists entre dispositivos.'
+        }
+        icon={<Cloud className="h-4 w-4" />}
+      >
+        {cloudConfigured ? (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${cloudTone}`}
+              >
+                <CloudStatusIcon
+                  className={`h-3.5 w-3.5 ${cloudStatus === 'syncing' ? 'animate-spin' : ''}`}
+                />
+                {cloudLabel[cloudStatus]}
+              </span>
+              {lastSyncedAt ? (
+                <span className="text-[11px] text-slate-500">
+                  Última sincronização: {formatRelative(lastSyncedAt)}
+                </span>
+              ) : (
+                <span className="text-[11px] text-slate-500">Ainda sem sincronização</span>
+              )}
+              <button
+                type="button"
+                onClick={() => void syncNow()}
+                disabled={cloudBusy || isOffline}
+                className="btn btn-ghost text-xs"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${cloudBusy ? 'animate-spin' : ''}`} />
+                Sincronizar agora
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {[
+                { label: 'Na nuvem', value: cloudTracks },
+                { label: 'Offline', value: downloadedTracks },
+                { label: 'Por enviar', value: localOnlyTracks },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 text-center"
+                >
+                  <p className="text-lg font-bold tabular-nums text-white">{stat.value}</p>
+                  <p className="text-[10px] uppercase tracking-wide text-slate-500">
+                    {stat.label}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {localOnlyTracks > 0 ? (
+              <button
+                type="button"
+                onClick={() => void uploadLocalTracks()}
+                disabled={cloudBusy || isOffline}
+                className="btn btn-outline mt-3 text-xs"
+              >
+                <CloudUpload className="h-3.5 w-3.5" />
+                Enviar {localOnlyTracks}{' '}
+                {localOnlyTracks === 1 ? 'música local' : 'músicas locais'} para a nuvem
+              </button>
+            ) : null}
+
+            <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+              As músicas tocam por streaming a partir do URL público da nuvem. O botão de download
+              guarda o áudio no IndexedDB deste dispositivo para ouvires sem internet.
+            </p>
+          </>
+        ) : (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-400">
+            <p>
+              Para ativar a nuvem, cria um ficheiro{' '}
+              <span className="font-mono text-slate-200">.env</span> na raiz do projeto:
+            </p>
+            <pre className="overflow-x-auto rounded-lg border border-white/[0.06] bg-black/30 p-3 font-mono text-[10px] leading-relaxed text-slate-300">{`VITE_SUPABASE_URL=https://xxxx.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
+VITE_SUPABASE_BUCKET=musicas`}</pre>
+            <p>
+              Depois corre o SQL e cria o bucket <span className="font-mono text-slate-300">musicas</span>{' '}
+              no Supabase (instruções no README) e reinicia o servidor.
+            </p>
+            <button type="button" onClick={() => void syncNow()} className="btn btn-ghost text-xs">
+              <RefreshCw className="h-3.5 w-3.5" />
+              Verificar configuração
+            </button>
+          </div>
+        )}
+      </Section>
+
+      <Section
         title="Reprodução offline"
-        description="Todas as músicas são guardadas no IndexedDB deste navegador. Depois de importadas, não precisas de internet para ouvir."
+        description="As músicas que baixares ficam no IndexedDB deste dispositivo. As restantes tocam por streaming a partir da nuvem."
         icon={isOffline ? <WifiOff className="h-4 w-4" /> : <Wifi className="h-4 w-4" />}
       >
         <div className="flex flex-wrap items-center gap-3">
@@ -254,15 +400,20 @@ export function SettingsView() {
             />
           </div>
           <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-            A cache da aplicação (service worker) permite abrir o VnMusic sem internet. O áudio
-            nunca sai do teu equipamento.
+            A cache da aplicação (service worker) permite abrir o VnMusic sem internet. Os
+            downloads ficam neste navegador; as músicas não baixadas são reproduzidas a partir da
+            nuvem.
           </p>
         </div>
       </Section>
 
       <Section
         title="Biblioteca e dados"
-        description="Tudo é local. Podes exportar os metadados das playlists ou apagar toda a biblioteca."
+        description={
+          cloudConfigured
+            ? 'A biblioteca está sincronizada com a nuvem e em cache neste dispositivo. Podes exportar os metadados ou apagar tudo.'
+            : 'Tudo é local neste dispositivo. Podes exportar os metadados das playlists ou apagar toda a biblioteca.'
+        }
         icon={<Database className="h-4 w-4" />}
       >
         <div className="grid grid-cols-3 gap-2">
@@ -300,18 +451,24 @@ export function SettingsView() {
 
       <Section
         title="Privacidade e sobre"
-        description="Sem contas, sem servidores, sem rastreio."
+        description={
+          cloudConfigured
+            ? 'Sem contas, sem rastreio. Os teus ficheiros ficam no teu projeto Supabase e neste dispositivo.'
+            : 'Sem contas, sem servidores, sem rastreio.'
+        }
         icon={<ShieldCheck className="h-4 w-4" />}
       >
         <div className="space-y-2 text-xs leading-relaxed text-slate-400">
           <p>
-            <strong className="font-semibold text-slate-200">VnMusic 1.0.0</strong> — leitor de
-            música PWA construído com React, TypeScript, Tailwind CSS, Vite e IndexedDB.
+            <strong className="font-semibold text-slate-200">VnMusic 1.1.0</strong> — leitor de
+            música PWA construído com React, TypeScript, Tailwind CSS, Vite, IndexedDB e Supabase.
           </p>
           <p>
-            {trackCountLabel(tracks.length)} guardadas neste navegador. Nenhum dado é enviado para
-            a internet. As capas e metadados são lidos diretamente dos teus ficheiros (ID3v2,
-            ID3v1 e Vorbis comments).
+            {trackCountLabel(tracks.length)} na biblioteca. As capas e metadados são lidos
+            diretamente dos teus ficheiros (ID3v2, ID3v1 e Vorbis comments).
+            {cloudConfigured
+              ? ' Nenhum dado é enviado para terceiros: apenas para o projeto Supabase que configurares.'
+              : ' Nenhum dado é enviado para a internet.'}
           </p>
           <p className="flex items-center gap-1.5 text-slate-500">
             <Download className="h-3 w-3" />
@@ -323,7 +480,11 @@ export function SettingsView() {
       <ConfirmDialog
         open={resetOpen}
         title="Apagar toda a biblioteca?"
-        description="Todas as músicas, playlists e curtidas serão apagadas deste dispositivo. Esta ação é irreversível."
+        description={
+          cloudConfigured
+            ? 'Todas as músicas, playlists e downloads serão apagados deste dispositivo e do Supabase (bucket e tabelas). Esta ação é irreversível.'
+            : 'Todas as músicas, playlists e curtidas serão apagadas deste dispositivo. Esta ação é irreversível.'
+        }
         confirmLabel="Apagar tudo"
         busy={resetting}
         onConfirm={handleReset}

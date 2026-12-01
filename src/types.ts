@@ -12,6 +12,12 @@ export interface Track {
   mime: string;
   addedAt: number;
   hasCover: boolean;
+  /** URL público do áudio no Supabase Storage (reprodução por streaming). */
+  audioUrl?: string | null;
+  /** URL público da capa no Supabase Storage. */
+  coverUrl?: string | null;
+  /** Verdadeiro quando os metadados estão sincronizados com o Supabase. */
+  remote?: boolean;
 }
 
 export interface Playlist {
@@ -22,6 +28,8 @@ export interface Playlist {
   createdAt: number;
   updatedAt: number;
   tone: number;
+  /** Verdadeiro quando a playlist já existe na nuvem. */
+  remote?: boolean;
 }
 
 export type View =
@@ -36,7 +44,7 @@ export interface ImportProgress {
   current: number;
   total: number;
   fileName: string;
-  phase: 'reading' | 'saving' | 'done';
+  phase: 'reading' | 'uploading' | 'saving' | 'done';
 }
 
 export interface ImportReport {
@@ -44,8 +52,29 @@ export interface ImportReport {
   added: number;
   skipped: number;
   failed: number;
+  uploaded: number;
   trackIds: string[];
   errors: string[];
+  warnings: string[];
+}
+
+export type CloudStatus = 'disabled' | 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
+
+export interface DownloadSummary {
+  downloaded: number;
+  skipped: number;
+  failed: number;
+}
+
+export interface PlaylistDownloadState {
+  playlistId: string;
+  current: number;
+  total: number;
+}
+
+export interface UploadSummary {
+  uploaded: number;
+  failed: number;
 }
 
 export interface StorageInfo {

@@ -1,10 +1,10 @@
 # VnMusic
 
-**O teu leitor de música pessoal — azul, rápido e 100% local.**
+**O teu leitor de música pessoal — azul, rápido e sincronizado.**
 
 VnMusic é uma aplicação web progressiva (PWA) inspirada em leitores de música modernos, mas com
 identidade própria em tons de azul. Importa os teus ficheiros de áudio, organiza playlists e ouve
-tudo offline — sem contas, sem servidores, sem anúncios.
+tudo offline. Com o Supabase configurado, a biblioteca sincroniza entre o computador e o telemóvel.
 
 ![VnMusic](./public/icons/icon-512.png)
 
@@ -15,7 +15,12 @@ tudo offline — sem contas, sem servidores, sem anúncios.
 - **Importação em massa** — seleciona ou arrasta vários ficheiros de áudio de uma só vez.
 - **Metadados automáticos** — lê títulos, artistas, álbuns, ano e capas embutidas de MP3
   (ID3v1/ID3v2.3/ID3v2.4) e FLAC (Vorbis comments).
-- **Playlists completas** — cria, renomeia, edita a descrição, adiciona músicas, remove e elimina.
+- **Sincronização na nuvem (opcional)** — com o Supabase configurado, músicas e playlists são
+  enviadas para a nuvem e aparecem automaticamente nos outros dispositivos, em tempo real.
+- **Downloads offline** — botão por música e por playlist para guardar o áudio no dispositivo.
+  As músicas baixadas tocam sempre do armazenamento local, mesmo sem internet.
+- **Playlists completas** — cria, renomeia, edita a descrição, adiciona músicas, remove e elimina;
+  as alterações refletem-se em todos os dispositivos.
 - **Músicas curtidas** — guarda as tuas favoritas num só clique.
 - **Pesquisa instantânea** — filtra por título, artista, álbum ou nome de playlist, ignorando
   acentos e maiúsculas.
@@ -24,12 +29,15 @@ tudo offline — sem contas, sem servidores, sem anúncios.
 - **Leitor em ecrã inteiro** — capa grande, fila de reprodução e controlos completos.
 - **Atalhos de teclado** — `Espaço` reproduzir/pausar · `←`/`→` recuar/avançar 5 s ·
   `Shift`+`←`/`→` anterior/seguinte · `M` silenciar · `S` aleatório · `R` repetição.
-- **Offline de verdade** — áudio, capas e metadados ficam no **IndexedDB**; o service worker
-  guarda a aplicação em cache para abrir sem internet.
+- **Offline de verdade** — o áudio baixado, as capas e os metadados ficam no **IndexedDB**; o
+  service worker guarda a aplicação em cache para abrir sem internet.
 - **Instalável (PWA)** — adiciona ao ecrã principal no telemóvel ou instala no computador.
 - **Modo offline simulado** — testa a experiência offline nas definições.
 - **Exportar metadados** — descarrega um JSON com músicas, playlists e curtidas.
 - **Interface em português europeu**, responsiva (telemóvel, tablet e desktop).
+
+> Sem as variáveis do Supabase, o VnMusic funciona exatamente como antes: 100% local, sem pedidos
+> a servidores externos.
 
 ---
 
@@ -41,10 +49,9 @@ tudo offline — sem contas, sem servidores, sem anúncios.
 | Estilos         | Tailwind CSS 3 + PostCSS                        |
 | Build           | Vite 5                                          |
 | Ícones          | lucide-react                                    |
+| Nuvem (opcional)| Supabase (`@supabase/supabase-js`) — Postgres + Storage + Realtime |
 | Armazenamento   | IndexedDB (áudio, capas, metadados) + localStorage (playlists, curtidas, definições) |
 | PWA             | Manifest + service worker próprios (sem plugins) |
-
-Sem backend, sem base de dados externa, sem autenticação.
 
 ---
 
@@ -73,6 +80,57 @@ Abre o endereço mostrado no terminal (normalmente `http://localhost:5173`).
 
 ---
 
+## ☁️ Configurar o Supabase (sincronização entre dispositivos)
+
+A sincronização é **opcional**. Para ativar:
+
+1. Cria um projeto em [supabase.com](https://supabase.com).
+2. No **SQL Editor**, cola e executa o conteúdo de [`supabase/schema.sql`](./supabase/schema.sql).
+   O script é idempotente e cria:
+   - as tabelas `tracks` e `playlists`;
+   - as permissões e políticas RLS de leitura/escrita para a chave pública;
+   - o bucket público `musicas` (áudio e capas);
+   - a publicação Realtime das duas tabelas.
+3. Em **Project Settings → API**, copia o URL do projeto e a chave **publishable** (ou `anon`).
+4. Cria um ficheiro `.env` na raiz (podes copiar `.env.example`):
+
+   ```bash
+   VITE_SUPABASE_URL=https://xxxxxxxx.supabase.co
+   VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
+   # Opcional — por omissão usa "musicas"
+   VITE_SUPABASE_BUCKET=musicas
+   ```
+
+5. Reinicia o `npm run dev` (as variáveis `VITE_*` são lidas no arranque).
+
+### Como funciona
+
+- **Importar**: o áudio é enviado para o bucket `musicas` e os metadados para a tabela `tracks`.
+  O áudio **não** fica guardado no dispositivo, apenas os metadados necessários para listar.
+- **Reproduzir**: por omissão faz streaming do URL público. Se a música tiver sido baixada, toca
+  do IndexedDB (funciona offline).
+- **Baixar para offline**: o áudio e a capa são guardados no IndexedDB deste dispositivo. Existe um
+  botão por música e por playlist.
+- **Playlists**: criar, renomear, adicionar/remover músicas e eliminar são escritos na tabela
+  `playlists` e propagados por Realtime aos outros dispositivos.
+- **Arranque offline**: os metadados recebidos da nuvem ficam em cache no IndexedDB, por isso a
+  biblioteca continua a aparecer (e as músicas baixadas a tocar) mesmo sem internet.
+- **Eliminações offline**: são guardadas em `localStorage` como *tombstones* e aplicadas na nuvem
+  quando a ligação volta, para que nada apagado reapareça.
+- **Músicas antigas só locais**: em *Definições → Nuvem* há um botão para as enviar para a nuvem.
+
+### ⚠️ Segurança
+
+O `schema.sql` cria políticas **abertas**: qualquer pessoa com o URL do projeto e a chave pública
+consegue ler e escrever na biblioteca. Isto é aceitável para uso pessoal, mas:
+
+- mantém o repositório privado se não quiseres expor o URL do projeto;
+- não uses esta configuração para uma biblioteca multiusador;
+- para vários utilizadores, ativa o **Supabase Auth** e substitui as políticas por regras baseadas
+  em `auth.uid()`.
+
+---
+
 ## 📱 Instalar como aplicação
 
 1. Faz o build e serve a aplicação (ou publica-a, por exemplo, no GitHub Pages).
@@ -96,6 +154,9 @@ Publica o conteúdo de `dist/` (por exemplo, com a ação oficial *actions/deplo
 `dist` para a branch `gh-pages`). Não é necessária configuração de rotas no servidor: a navegação é
 feita em memória e a aplicação não usa URLs profundos.
 
+> Se usares a nuvem, define `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` como *secrets* no
+> workflow antes do build — as variáveis são incorporadas no JavaScript no momento da compilação.
+
 ---
 
 ## 🎵 Formatos e metadados
@@ -107,9 +168,6 @@ feita em memória e a aplicação não usa URLs profundos.
 - **Sem tags?** O VnMusic tenta adivinhar a partir do nome do ficheiro (`Artista - Título.ext`) e
   mostra uma capa gerada a partir do ID da música.
 
-A capa e os metadados são lidos **no próprio dispositivo**; nenhum ficheiro é enviado para a
-internet.
-
 ---
 
 ## 💾 Onde ficam os dados
@@ -117,22 +175,24 @@ internet.
 | Dados                                   | Onde                          |
 | --------------------------------------- | ----------------------------- |
 | Ficheiros de áudio, capas, metadados    | IndexedDB (`vnmusic`)         |
+| Músicas e playlists (se a nuvem estiver ativa) | Supabase (`tracks`, `playlists`, bucket `musicas`) |
 | Playlists, músicas curtidas, definições | localStorage                  |
 | Estado do leitor (última faixa/posição) | localStorage                  |
 | Aplicação (HTML/CSS/JS)                 | Cache do service worker       |
 
-> ⚠️ Tudo está associado ao **navegador e ao dispositivo**. Limpar os dados do site, usar
-> navegação privada ou desinstalar a aplicação apaga a biblioteca. Em iOS, o Safari pode remover
-> dados de sites pouco utilizados — mantém a app instalada e faz exportação regular dos metadados
-> em *Definições → Exportar metadados*.
+> ⚠️ Sem a nuvem, tudo está associado ao **navegador e ao dispositivo**. Limpar os dados do site,
+> usar navegação privada ou desinstalar a aplicação apaga a biblioteca. Em iOS, o Safari pode
+> remover dados de sites pouco utilizados — mantém a app instalada e faz exportação regular dos
+> metadados em *Definições → Exportar metadados*.
 
 ---
 
 ## 🔒 Privacidade
 
 - Sem contas e sem login.
-- Sem analytics, sem rastreio, sem pedidos a servidores externos.
-- Sem limites artificiais: o espaço disponível depende da quota do navegador.
+- Sem analytics, sem rastreio e sem pedidos a servidores externos quando a nuvem está desligada.
+- Com a nuvem ativa, os ficheiros vão apenas para o **teu** projeto Supabase.
+- Sem limites artificiais: o espaço disponível depende da quota do navegador e do plano Supabase.
 
 ---
 
@@ -147,6 +207,8 @@ vnmusic/
 │  └─ sw.js                   # Service worker (cache do app shell)
 ├─ scripts/
 │  └─ generate-icons.mjs      # Gera os PNG dos ícones sem dependências
+├─ supabase/
+│  └─ schema.sql              # Tabelas, RLS, bucket e Realtime
 ├─ src/
 │  ├─ components/
 │  │  ├─ import/              # Diálogo de importação em massa
@@ -157,11 +219,12 @@ vnmusic/
 │  │  ├─ ui/                  # Componentes base (Modal, Slider, Cover…)
 │  │  └─ views/               # Home, Search, Library, Playlist, Liked, Settings
 │  ├─ context/                # LibraryProvider, PlayerProvider, ToastProvider
-│  ├─ lib/                    # IndexedDB, tags de áudio, capas, formatação
+│  ├─ lib/                    # IndexedDB, Supabase, tags de áudio, capas, formatação
 │  ├─ App.tsx
 │  ├─ main.tsx
 │  ├─ index.css
 │  └─ types.ts
+├─ .env.example               # Modelo das variáveis do Supabase
 ├─ index.html
 ├─ tailwind.config.js
 └─ vite.config.ts
@@ -174,7 +237,11 @@ vnmusic/
 - O parser de metadados é implementado de raiz em `src/lib/audioTags.ts` (sem dependências
   externas).
 - As capas são guardadas como `Blob` no IndexedDB e convertidas em `Object URL` com cache em
-  memória, libertada quando uma música é apagada.
+  memória, libertada quando uma música é apagada. Quando não há capa local, usa-se a `cover_url` da
+  nuvem.
+- A reprodução escolhe a fonte por esta ordem: **blob local → streaming da nuvem → erro offline**.
+- A sincronização é *write-through* com leitura no arranque, ao voltar a ficar online, ao regressar
+  ao primeiro plano e por subscrição Realtime.
 - A fila de reprodução é uma fotografia no momento em que a reprodução começa; o modo aleatório
   reconstrói a ordem mantendo a faixa atual primeiro.
 - O estado do leitor é guardado a cada 5 segundos e ao esconder/fechar a página; ao reabrir, a

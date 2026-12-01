@@ -106,3 +106,26 @@ export function loadPlayerState(): PersistedPlayer | null {
 export function savePlayerState(state: PersistedPlayer): void {
   writeJSON(PLAYER_KEY, state);
 }
+
+const TOMBSTONES_KEY = 'vnmusic.tombstones.v1';
+
+export interface Tombstones {
+  trackIds: string[];
+  playlistIds: string[];
+}
+
+export function loadTombstones(): Tombstones {
+  const value = readJSON<Partial<Tombstones>>(TOMBSTONES_KEY, {});
+  return {
+    trackIds: Array.isArray(value.trackIds)
+      ? value.trackIds.filter((id): id is string => typeof id === 'string')
+      : [],
+    playlistIds: Array.isArray(value.playlistIds)
+      ? value.playlistIds.filter((id): id is string => typeof id === 'string')
+      : [],
+  };
+}
+
+export function saveTombstones(tombstones: Tombstones): void {
+  writeJSON(TOMBSTONES_KEY, tombstones);
+}

@@ -1,11 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   Heart,
   ListMusic,
   ListPlus,
+  Loader2,
   MinusCircle,
   Play,
   Plus,
@@ -48,6 +51,11 @@ export function TrackActionsModal({
     addTracksToPlaylist,
     removeTrackFromPlaylist,
     createPlaylist,
+    cloudConfigured,
+    downloadedSet,
+    downloadingSet,
+    downloadTrack,
+    removeDownload,
   } = useLibrary();
   const { playTrack, addToQueue } = usePlayer();
   const toast = useToast();
@@ -104,6 +112,20 @@ export function TrackActionsModal({
     onClose();
   };
 
+  const downloaded = downloadedSet.has(track.id);
+  const downloading = downloadingSet.has(track.id);
+
+  const handleDownload = async () => {
+    if (downloading) return;
+    if (downloaded) {
+      await removeDownload(track.id);
+      onClose();
+      return;
+    }
+    const ok = await downloadTrack(track.id);
+    if (ok) onClose();
+  };
+
   return (
     <Modal
       open={open}
@@ -138,6 +160,43 @@ export function TrackActionsModal({
             <ListPlus className="h-4 w-4 text-slate-400" />
             Adicionar à fila
           </button>
+
+          {cloudConfigured ? (
+            track.audioUrl ? (
+              <button
+                type="button"
+                className={actionClass}
+                onClick={handleDownload}
+                disabled={downloading}
+              >
+                {downloading ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-blue-400" />
+                ) : downloaded ? (
+                  <CheckCircle2 className="h-4 w-4 text-blue-400" />
+                ) : (
+                  <Download className="h-4 w-4 text-slate-400" />
+                )}
+                <span className="flex-1">
+                  {downloading
+                    ? 'A baixar para offline…'
+                    : downloaded
+                      ? 'Remover download'
+                      : 'Baixar para offline'}
+                </span>
+                {downloaded && !downloading ? (
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-blue-400">
+                    Offline
+                  </span>
+                ) : null}
+              </button>
+            ) : (
+              <div className={`${actionClass} cursor-default`}>
+                <CheckCircle2 className="h-4 w-4 text-blue-400" />
+                <span className="flex-1">Disponível neste dispositivo</span>
+              </div>
+            )
+          ) : null}
+
           <button type="button" className={actionClass} onClick={() => setView('playlists')}>
             <ListMusic className="h-4 w-4 text-slate-400" />
             <span className="flex-1">Adicionar à playlist</span>

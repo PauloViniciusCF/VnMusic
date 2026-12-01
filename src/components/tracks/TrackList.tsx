@@ -1,5 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import { Heart, MoreHorizontal, Music2, Play } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  Heart,
+  Loader2,
+  MoreHorizontal,
+  Music2,
+  Play,
+} from 'lucide-react';
 import type { Track } from '../../types';
 import { useLibrary } from '../../context/LibraryProvider';
 import { usePlayer } from '../../context/PlayerProvider';
@@ -28,7 +36,16 @@ export function TrackList({
   allowDelete = true,
 }: TrackListProps) {
   const { currentTrack, isPlaying, playTrack } = usePlayer();
-  const { likedSet, toggleLike, deleteTracks } = useLibrary();
+  const {
+    likedSet,
+    toggleLike,
+    deleteTracks,
+    cloudConfigured,
+    downloadedSet,
+    downloadingSet,
+    downloadTrack,
+    removeDownload,
+  } = useLibrary();
   const toast = useToast();
   const [menuTrack, setMenuTrack] = useState<Track | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Track | null>(null);
@@ -130,6 +147,50 @@ export function TrackList({
                   </p>
 
                   <div className="flex items-center justify-end gap-0.5">
+                    {cloudConfigured ? (
+                      <button
+                        type="button"
+                        onClick={async (event) => {
+                          event.stopPropagation();
+                          if (downloadingSet.has(track.id)) return;
+                          if (downloadedSet.has(track.id)) {
+                            if (track.audioUrl) await removeDownload(track.id);
+                            else toast.info('Esta música está sempre disponível neste dispositivo.');
+                          } else {
+                            await downloadTrack(track.id);
+                          }
+                        }}
+                        className={`icon-btn h-8 w-8 ${
+                          downloadedSet.has(track.id)
+                            ? 'text-blue-400 opacity-100'
+                            : 'opacity-60 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100'
+                        }`}
+                        aria-label={
+                          downloadingSet.has(track.id)
+                            ? `A baixar ${track.title}`
+                            : downloadedSet.has(track.id)
+                              ? track.audioUrl
+                                ? `Remover download de ${track.title}`
+                                : `${track.title} está disponível offline`
+                              : `Baixar ${track.title} para offline`
+                        }
+                        title={
+                          downloadedSet.has(track.id)
+                            ? track.audioUrl
+                              ? 'Disponível offline — clica para remover o download'
+                              : 'Disponível offline'
+                            : 'Baixar para offline'
+                        }
+                      >
+                        {downloadingSet.has(track.id) ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : downloadedSet.has(track.id) ? (
+                          <CheckCircle2 className="h-4 w-4" />
+                        ) : (
+                          <Download className="h-4 w-4" />
+                        )}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={(event) => {

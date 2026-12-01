@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import {
+  CheckCircle2,
   Clock3,
+  Download,
   ListMusic,
+  Loader2,
   Music2,
   Pencil,
   Play,
@@ -28,7 +31,15 @@ interface PlaylistViewProps {
 }
 
 export function PlaylistView({ playlistId, onNavigate, onOpenImport }: PlaylistViewProps) {
-  const { playlists, resolveTracks, deletePlaylist } = useLibrary();
+  const {
+    playlists,
+    resolveTracks,
+    deletePlaylist,
+    cloudConfigured,
+    downloadedSet,
+    playlistDownload,
+    downloadPlaylist,
+  } = useLibrary();
   const { playCollection } = usePlayer();
   const toast = useToast();
   const [editOpen, setEditOpen] = useState(false);
@@ -57,6 +68,9 @@ export function PlaylistView({ playlistId, onNavigate, onOpenImport }: PlaylistV
   const tracks = resolveTracks(playlist.trackIds);
   const trackIds = tracks.map((track) => track.id);
   const totalDuration = tracks.reduce((sum, track) => sum + (track.duration || 0), 0);
+  const cloudTracks = tracks.filter((track) => track.audioUrl);
+  const pendingDownloads = cloudTracks.filter((track) => !downloadedSet.has(track.id)).length;
+  const downloadingThis = playlistDownload?.playlistId === playlist.id;
 
   const handleDelete = () => {
     deletePlaylist(playlist.id);
@@ -131,6 +145,32 @@ export function PlaylistView({ playlistId, onNavigate, onOpenImport }: PlaylistV
             <Upload className="h-4 w-4" />
             Importar
           </button>
+          {cloudConfigured && cloudTracks.length ? (
+            <button
+              type="button"
+              onClick={() => void downloadPlaylist(playlist.id)}
+              disabled={downloadingThis || pendingDownloads === 0}
+              className="btn btn-outline"
+              title={
+                pendingDownloads === 0
+                  ? 'Todas as músicas desta playlist estão disponíveis offline'
+                  : 'Baixar as músicas desta playlist para ouvir sem internet'
+              }
+            >
+              {downloadingThis ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : pendingDownloads === 0 ? (
+                <CheckCircle2 className="h-4 w-4 text-blue-400" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              {downloadingThis
+                ? `A baixar ${playlistDownload.current}/${playlistDownload.total}`
+                : pendingDownloads === 0
+                  ? 'Disponível offline'
+                  : `Baixar para offline (${pendingDownloads})`}
+            </button>
+          ) : null}
           <div className="ml-auto flex items-center gap-1">
             <button
               type="button"

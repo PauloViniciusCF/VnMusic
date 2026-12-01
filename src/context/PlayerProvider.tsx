@@ -69,7 +69,7 @@ function shuffleArray<T>(items: T[]): T[] {
 }
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
-  const { tracks, tracksById, ready } = useLibrary();
+  const { tracks, tracksById, ready, isOffline } = useLibrary();
   const toast = useToast();
 
   const persisted = useRef(loadPlayerState()).current;
@@ -143,10 +143,28 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       setIsLoading(true);
       try {
-        const blob = await getAudioBlob(id);
+        // Prioridade ao ficheiro local (download offline). Se não existir,
+        // reproduz por streaming a partir do URL público da nuvem.
+        const localBlob = await getAudioBlob(id);
         if (token !== loadTokenRef.current) return;
-        if (!blob) {
-          toast.error('Esta música já não está disponível no armazenamento local.');
+
+        let source: string;
+        let objectUrl: string | null = null;
+
+        if (localBlob) {
+          objectUrl = URL.createObjectURL(localBlob);
+          source = objectUrl;
+        } else if (track.audioUrl) {
+          if (isOffline) {
+            toast.error(
+              'Esta música não está disponível offline. Usa o botão "Baixar" quando tiveres internet.'
+            );
+            setIsPlaying(false);
+            return;
+          }
+          source = track.audioUrl;
+        } else {
+          toast.error('Esta música já não está disponível neste dispositivo.');
           setIsPlaying(false);
           return;
         }
@@ -154,13 +172,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (objectUrlRef.current) {
           URL.revokeObjectURL(objectUrlRef.current);
         }
-        const url = URL.createObjectURL(blob);
-        objectUrlRef.current = url;
+        objectUrlRef.current = objectUrl;
         loadedIdRef.current = id;
 
         const startAt = Math.max(0, options.startAt ?? 0);
         pendingSeekRef.current = startAt;
-        audio.src = url;
+        audio.src = source;
         audio.load();
         setCurrentTime(startAt);
         setDuration(track.duration || 0);
@@ -183,7 +200,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (token === loadTokenRef.current) setIsLoading(false);
       }
     },
-    [getAudio, toast, tracksById]
+    [getAudio, isOffline, toast, tracksById]
   );
 
   // Restaura a última sessão (faixa pausada, na posição guardada).
@@ -583,11 +600,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    applyMetadata(null);
+    applyMetadata(currentTrack.coverUrl ?? null);
     let active = true;
-    if (currentTrack.hasCover) {
+    if (currentTrack.hasCover || currentTrack.coverUrl) {
       void getCoverUrl(currentTrack.id).then((url) => {
-        if (active && url) applyMetadata(url);
+        if (active && (url || currentTrack.coverUrl)) {
+          applyMetadata(url ?? currentTrack.coverUrl ?? null);
+        }
       });
     }
 
