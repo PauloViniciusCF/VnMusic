@@ -49,7 +49,7 @@ tudo offline. Com o Supabase configurado, a biblioteca sincroniza entre o comput
 | Estilos         | Tailwind CSS 3 + PostCSS                        |
 | Build           | Vite 5                                          |
 | Ícones          | lucide-react                                    |
-| Nuvem (opcional)| Supabase (`@supabase/supabase-js`) — Postgres + Storage + Realtime |
+| Nuvem (opcional)| Supabase (`@supabase/supabase-js`) — Postgres + Realtime · Cloudinary — ficheiros |
 | Armazenamento   | IndexedDB (áudio, capas, metadados) + localStorage (playlists, curtidas, definições) |
 | PWA             | Manifest + service worker próprios (sem plugins) |
 
@@ -89,7 +89,7 @@ A sincronização é **opcional**. Para ativar:
    O script é idempotente e cria:
    - as tabelas `tracks` e `playlists`;
    - as permissões e políticas RLS de leitura/escrita para a chave pública;
-   - o bucket público `musicas` (áudio e capas);
+   - (sem bucket: os ficheiros ficam no Cloudinary);
    - a publicação Realtime das duas tabelas.
 3. Em **Project Settings → API**, copia o URL do projeto e a chave **publishable** (ou `anon`).
 4. Cria um ficheiro `.env` na raiz (podes copiar `.env.example`):
@@ -97,15 +97,17 @@ A sincronização é **opcional**. Para ativar:
    ```bash
    VITE_SUPABASE_URL=https://xxxxxxxx.supabase.co
    VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
-   # Opcional — por omissão usa "musicas"
-   VITE_SUPABASE_BUCKET=musicas
+
+   VITE_CLOUDINARY_CLOUD_NAME=xxxx
+   VITE_CLOUDINARY_UPLOAD_PRESET=xxxx
    ```
 
 5. Reinicia o `npm run dev` (as variáveis `VITE_*` são lidas no arranque).
 
 ### Como funciona
 
-- **Importar**: o áudio é enviado para o bucket `musicas` e os metadados para a tabela `tracks`.
+- **Importar**: o áudio e a capa são enviados para o **Cloudinary** e os metadados para a tabela
+  `tracks` do Supabase (com os `secure_url` do Cloudinary em `audio_url`/`cover_url`).
   O áudio **não** fica guardado no dispositivo, apenas os metadados necessários para listar.
 - **Reproduzir**: por omissão faz streaming do URL público. Se a música tiver sido baixada, toca
   do IndexedDB (funciona offline).
@@ -121,8 +123,9 @@ A sincronização é **opcional**. Para ativar:
 
 ### ⚠️ Segurança
 
-O `schema.sql` cria políticas **abertas**: qualquer pessoa com o URL do projeto e a chave pública
-consegue ler e escrever na biblioteca. Isto é aceitável para uso pessoal, mas:
+O `schema.sql` cria políticas **abertas** nas tabelas do Supabase: qualquer pessoa com o URL do
+projeto e a chave pública consegue ler e escrever na biblioteca. Os ficheiros no Cloudinary ficam
+acessíveis por URL público (upload unsigned). Isto é aceitável para uso pessoal, mas:
 
 - mantém o repositório privado se não quiseres expor o URL do projeto;
 - não uses esta configuração para uma biblioteca multiusador;
@@ -175,7 +178,7 @@ feita em memória e a aplicação não usa URLs profundos.
 | Dados                                   | Onde                          |
 | --------------------------------------- | ----------------------------- |
 | Ficheiros de áudio, capas, metadados    | IndexedDB (`vnmusic`)         |
-| Músicas e playlists (se a nuvem estiver ativa) | Supabase (`tracks`, `playlists`, bucket `musicas`) |
+| Músicas e playlists (se a nuvem estiver ativa) | Supabase (`tracks`, `playlists`) + Cloudinary (ficheiros) |
 | Playlists, músicas curtidas, definições | localStorage                  |
 | Estado do leitor (última faixa/posição) | localStorage                  |
 | Aplicação (HTML/CSS/JS)                 | Cache do service worker       |
@@ -208,7 +211,7 @@ vnmusic/
 ├─ scripts/
 │  └─ generate-icons.mjs      # Gera os PNG dos ícones sem dependências
 ├─ supabase/
-│  └─ schema.sql              # Tabelas, RLS, bucket e Realtime
+│  └─ schema.sql              # Tabelas, RLS e Realtime
 ├─ src/
 │  ├─ components/
 │  │  ├─ import/              # Diálogo de importação em massa
@@ -219,12 +222,12 @@ vnmusic/
 │  │  ├─ ui/                  # Componentes base (Modal, Slider, Cover…)
 │  │  └─ views/               # Home, Search, Library, Playlist, Liked, Settings
 │  ├─ context/                # LibraryProvider, PlayerProvider, ToastProvider
-│  ├─ lib/                    # IndexedDB, Supabase, tags de áudio, capas, formatação
+│  ├─ lib/                    # IndexedDB, Supabase, Cloudinary, tags de áudio, capas, formatação
 │  ├─ App.tsx
 │  ├─ main.tsx
 │  ├─ index.css
 │  └─ types.ts
-├─ .env.example               # Modelo das variáveis do Supabase
+├─ .env.example               # Modelo das variáveis (Supabase + Cloudinary)
 ├─ index.html
 ├─ tailwind.config.js
 └─ vite.config.ts

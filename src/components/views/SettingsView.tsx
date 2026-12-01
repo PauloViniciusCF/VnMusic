@@ -326,10 +326,11 @@ export function SettingsView() {
             </p>
             <pre className="overflow-x-auto rounded-lg border border-white/[0.06] bg-black/30 p-3 font-mono text-[10px] leading-relaxed text-slate-300">{`VITE_SUPABASE_URL=https://xxxx.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
-VITE_SUPABASE_BUCKET=musicas`}</pre>
+VITE_CLOUDINARY_CLOUD_NAME=xxxx
+VITE_CLOUDINARY_UPLOAD_PRESET=xxxx`}</pre>
             <p>
-              Depois corre o SQL e cria o bucket <span className="font-mono text-slate-300">musicas</span>{' '}
-              no Supabase (instruções no README) e reinicia o servidor.
+              Depois corre o SQL em <span className="font-mono text-slate-300">supabase/schema.sql</span>{' '} 
+              (instruções no README) e reinicia o servidor.
             </p>
             <button type="button" onClick={() => void syncNow()} className="btn btn-ghost text-xs">
               <RefreshCw className="h-3.5 w-3.5" />

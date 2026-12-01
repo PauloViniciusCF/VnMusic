@@ -99,27 +99,7 @@ drop policy if exists "vnmusic playlists delete" on public.playlists;
 create policy "vnmusic playlists delete" on public.playlists
   for delete using (true);
 
--- ---------------------------------------------------------------- storage ---
-
-insert into storage.buckets (id, name, public)
-values ('musicas', 'musicas', true)
-on conflict (id) do update set public = true;
-
-drop policy if exists "vnmusic storage read" on storage.objects;
-create policy "vnmusic storage read" on storage.objects
-  for select using (bucket_id = 'musicas');
-
-drop policy if exists "vnmusic storage upload" on storage.objects;
-create policy "vnmusic storage upload" on storage.objects
-  for insert with check (bucket_id = 'musicas');
-
-drop policy if exists "vnmusic storage update" on storage.objects;
-create policy "vnmusic storage update" on storage.objects
-  for update using (bucket_id = 'musicas') with check (bucket_id = 'musicas');
-
-drop policy if exists "vnmusic storage delete" on storage.objects;
-create policy "vnmusic storage delete" on storage.objects
-  for delete using (bucket_id = 'musicas');
+-- (Os ficheiros de áudio e capa ficam no Cloudinary; o Supabase guarda apenas metadados.)
 
 -- --------------------------------------------------------------- realtime ---
 -- Necessário para as alterações aparecerem imediatamente noutros aparelhos.
