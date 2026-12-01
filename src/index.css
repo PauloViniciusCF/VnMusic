@@ -1,0 +1,302 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-surface-950 text-slate-100 antialiased;
+    overscroll-behavior-y: none;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  ::selection {
+    @apply bg-blue-500/40 text-white;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(59, 130, 246, 0.32) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(59, 130, 246, 0.28);
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(59, 130, 246, 0.5);
+    background-clip: padding-box;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: none;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-white/[0.06] bg-surface-900/70 backdrop-blur-sm;
+  }
+
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-950 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-blue-600 text-white shadow-glow-sm hover:bg-blue-500 active:scale-[0.98];
+  }
+
+  .btn-ghost {
+    @apply bg-white/[0.06] text-slate-100 hover:bg-white/[0.12];
+  }
+
+  .btn-outline {
+    @apply border border-white/10 bg-transparent text-slate-200 hover:border-white/25 hover:bg-white/[0.06];
+  }
+
+  .btn-danger {
+    @apply bg-red-500/90 text-white hover:bg-red-500;
+  }
+
+  .icon-btn {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition duration-150 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70 disabled:pointer-events-none disabled:opacity-40;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-blue-500/60 focus:bg-white/[0.06] focus:ring-4 focus:ring-blue-500/10;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-300;
+  }
+
+  .label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500;
+  }
+
+  .nav-item {
+    @apply flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60;
+  }
+
+  .nav-item-active {
+    @apply bg-blue-500/10 text-white;
+  }
+
+  .card-hover {
+    @apply transition duration-300 hover:-translate-y-0.5;
+  }
+
+  .text-shadow-hero {
+    text-shadow: 0 4px 30px rgba(0, 0, 0, 0.65);
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+  }
+
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .scroll-fade {
+    mask-image: linear-gradient(to bottom, transparent 0, black 14px, black calc(100% - 16px), transparent 100%);
+  }
+}
+
+/* ---------- Slider (progresso e volume) ---------- */
+.slider {
+  --fill: 0%;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    #3b82f6 0%,
+    #22d3ee var(--fill),
+    rgba(255, 255, 255, 0.16) var(--fill),
+    rgba(255, 255, 255, 0.16) 100%
+  );
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.22);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.slider:hover::-webkit-slider-thumb,
+.slider:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.slider::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #3b82f6, #22d3ee);
+}
+
+.slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 9999px;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.slider:hover::-moz-range-thumb,
+.slider:focus-visible::-moz-range-thumb {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .slider::-webkit-slider-thumb,
+  .slider::-moz-range-thumb {
+    opacity: 1;
+  }
+
+  .slider {
+    height: 22px;
+  }
+}
+
+.slider:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* ---------- Equalizador animado ---------- */
+.eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.eq > span {
+  width: 3px;
+  height: 35%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #60a5fa, #22d3ee);
+  animation: eq-bounce 0.9s ease-in-out infinite;
+}
+
+.eq > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.eq > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.eq.is-paused > span {
+  animation-play-state: paused;
+  height: 35%;
+}
+
+@keyframes eq-bounce {
+  0%,
+  100% {
+    height: 22%;
+  }
+  50% {
+    height: 100%;
+  }
+}
+
+/* ---------- Now playing com capa ---------- */
+.now-playing-glow {
+  background:
+    radial-gradient(80% 60% at 50% 0%, rgba(37, 99, 235, 0.38) 0%, rgba(8, 13, 22, 0) 70%),
+    linear-gradient(180deg, #0a1220 0%, #05070d 100%);
+}
+
+/* ---------- Autofill escuro ---------- */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f1f5f9;
+  -webkit-box-shadow: 0 0 0 1000px #0d1726 inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* ---------- Modo offline ---------- */
+.offline-dash {
+  background-image: linear-gradient(
+    90deg,
+    rgba(59, 130, 246, 0.5) 0,
+    rgba(59, 130, 246, 0.5) 50%,
+    transparent 50%,
+    transparent 100%
+  );
+  background-size: 12px 2px;
+  background-repeat: repeat-x;
+}

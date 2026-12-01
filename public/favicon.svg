@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="VnMusic">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c1930" />
+      <stop offset="1" stop-color="#05070d" />
+    </linearGradient>
+    <linearGradient id="brand" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#2563eb" />
+      <stop offset="0.55" stop-color="#3b82f6" />
+      <stop offset="1" stop-color="#22d3ee" />
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.6">
+      <stop offset="0" stop-color="#2563eb" stop-opacity="0.55" />
+      <stop offset="1" stop-color="#2563eb" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#bg)" />
+  <rect width="512" height="512" rx="120" fill="url(#glow)" />
+  <circle cx="256" cy="256" r="168" fill="url(#brand)" />
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="6" />
+  <g fill="#ffffff">
+    <ellipse cx="197" cy="332" rx="42" ry="31" transform="rotate(-20 197 332)" />
+    <ellipse cx="318" cy="311" rx="42" ry="31" transform="rotate(-20 318 311)" />
+    <rect x="231" y="183" width="15" height="149" rx="7" />
+    <rect x="352" y="162" width="15" height="149" rx="7" />
+    <path d="M231 183 L367 162 L367 213 L231 234 Z" />
+  </g>
+</svg>
