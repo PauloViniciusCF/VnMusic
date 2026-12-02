@@ -454,26 +454,31 @@ VITE_CLOUDINARY_UPLOAD_PRESET=xxxx`}</pre>
         title="Privacidade e sobre"
         description={
           cloudConfigured
-            ? 'Sem contas, sem rastreio. Os teus ficheiros ficam no teu projeto Supabase e neste dispositivo.'
+            ? 'Sem contas, sem rastreio. Os metadados ficam no teu projeto Supabase, os ficheiros no Cloudinary e os downloads neste dispositivo.'
             : 'Sem contas, sem servidores, sem rastreio.'
         }
         icon={<ShieldCheck className="h-4 w-4" />}
       >
         <div className="space-y-2 text-xs leading-relaxed text-slate-400">
           <p>
-            <strong className="font-semibold text-slate-200">VnMusic 1.1.0</strong> — leitor de
-            música PWA construído com React, TypeScript, Tailwind CSS, Vite, IndexedDB e Supabase.
+            <strong className="font-semibold text-slate-200">VnMusic 1.1.0</strong> — plataforma
+            pessoal de streaming construída com React, TypeScript, Tailwind CSS, Vite, IndexedDB,
+            Supabase e Cloudinary.
           </p>
           <p>
             {trackCountLabel(tracks.length)} na biblioteca. As capas e metadados são lidos
             diretamente dos teus ficheiros (ID3v2, ID3v1 e Vorbis comments).
             {cloudConfigured
-              ? ' Nenhum dado é enviado para terceiros: apenas para o projeto Supabase que configurares.'
+              ? ' Nenhum dado é enviado para terceiros: apenas para os serviços que configurares.'
               : ' Nenhum dado é enviado para a internet.'}
+          </p>
+          <p className="text-slate-500">
+            <span className="font-semibold text-slate-300">Desenvolvido por Paulo Vinícius</span>
+            <br />© 2026 VnMusic — Todos os direitos reservados.
           </p>
           <p className="flex items-center gap-1.5 text-slate-500">
             <Download className="h-3 w-3" />
-            Pronto para publicar num repositório GitHub e alojar em GitHub Pages.
+            Alojamento otimizado para a Vercel.
           </p>
         </div>
       </Section>
@@ -483,7 +488,7 @@ VITE_CLOUDINARY_UPLOAD_PRESET=xxxx`}</pre>
         title="Apagar toda a biblioteca?"
         description={
           cloudConfigured
-            ? 'Todas as músicas, playlists e downloads serão apagados deste dispositivo e do Supabase (bucket e tabelas). Esta ação é irreversível.'
+            ? 'Todas as músicas, playlists e downloads serão apagados deste dispositivo e dos metadados no Supabase. Os ficheiros no Cloudinary não são removidos. Esta ação é irreversível.'
             : 'Todas as músicas, playlists e curtidas serão apagadas deste dispositivo. Esta ação é irreversível.'
         }
         confirmLabel="Apagar tudo"

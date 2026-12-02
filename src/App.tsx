@@ -16,6 +16,7 @@ import { LikedView } from './components/views/LikedView';
 import { SettingsView } from './components/views/SettingsView';
 import { ImportDialog } from './components/import/ImportDialog';
 import { PlaylistFormModal } from './components/ui/PlaylistFormModal';
+import { AboutModal } from './components/ui/AboutModal';
 
 interface NavState {
   view: View;
@@ -49,6 +50,7 @@ export default function App() {
     open: false,
   });
   const [playlistFormOpen, setPlaylistFormOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const scrollRef = useRef<HTMLElement>(null);
   const { isOffline, offlineSim, setOfflineSim, error } = useLibrary();
 
@@ -140,6 +142,7 @@ export default function App() {
             onNavigate={navigate}
             onMenu={() => setSidebarOpen(true)}
             onOpenImport={openImportGlobal}
+            onOpenAbout={() => setAboutOpen(true)}
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
             onSearchFocus={handleSearchFocus}
@@ -226,6 +229,7 @@ export default function App() {
         onClose={() => setPlaylistFormOpen(false)}
         onCreated={(created) => navigate({ type: 'playlist', id: created.id })}
       />
+      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
 
       {sidebarOpen ? (
         <div className="fixed inset-0 z-[60] md:hidden">

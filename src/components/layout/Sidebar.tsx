@@ -260,7 +260,7 @@ export function Sidebar({
               <Settings className="h-3.5 w-3.5" />
               Definições
             </button>
-            <span className="pr-1 text-[10px] text-slate-600">100% local</span>
+            <span className="pr-1 text-[10px] text-slate-600">v1.1.0</span>
           </div>
         </div>
       </div>

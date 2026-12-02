@@ -1,4 +1,4 @@
-import { ArrowLeft, Search, Settings, Upload, WifiOff, X } from 'lucide-react';
+import { ArrowLeft, Info, Search, Settings, Upload, WifiOff, X } from 'lucide-react';
 import type { View } from '../../types';
 import { useLibrary } from '../../context/LibraryProvider';
 import { Brand } from '../ui/Brand';
@@ -10,6 +10,7 @@ interface TopBarProps {
   onNavigate: (view: View) => void;
   onMenu: () => void;
   onOpenImport: () => void;
+  onOpenAbout: () => void;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   onSearchFocus: () => void;
@@ -22,6 +23,7 @@ export function TopBar({
   onNavigate,
   onMenu,
   onOpenImport,
+  onOpenAbout,
   searchQuery,
   onSearchChange,
   onSearchFocus,
@@ -103,6 +105,16 @@ export function TopBar({
           >
             <Upload className="h-4 w-4" />
             <span className="hidden sm:inline">Importar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenAbout}
+            className="icon-btn"
+            aria-label="Sobre o VnMusic"
+            title="Sobre o VnMusic"
+          >
+            <Info className="h-4 w-4" />
           </button>
 
           <button
