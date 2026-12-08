@@ -11,6 +11,15 @@ import {
 import type { RepeatMode, Track } from '../types';
 import { getCoverUrl } from '../lib/covers';
 import { getAudio as getAudioBlob } from '../lib/db';
+import {
+  EQ_BANDS,
+  EQ_PRESETS,
+  EqualizerEngine,
+  clampGain,
+  loadEqualizerSettings,
+  saveEqualizerSettings,
+  type EqualizerPresetId,
+} from '../lib/equalizer';
 import { loadPlayerState, savePlayerState } from '../lib/storage';
 import { useLibrary } from './LibraryProvider';
 import { useToast } from './ToastProvider';
@@ -35,7 +44,14 @@ interface PlayerContextValue {
   shuffle: boolean;
   repeat: RepeatMode;
   expanded: boolean;
+  eqEnabled: boolean;
+  eqGains: number[];
+  eqPreset: EqualizerPresetId;
   setExpanded: (value: boolean) => void;
+  setEqEnabled: (value: boolean) => void;
+  setEqGain: (index: number, value: number) => void;
+  setEqPreset: (preset: EqualizerPresetId) => void;
+  resetEq: () => void;
   playTrack: (trackId: string, contextIds?: string[]) => void;
   playCollection: (trackIds: string[], options?: PlayCollectionOptions) => void;
   togglePlay: () => void;
@@ -73,6 +89,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
 
   const persisted = useRef(loadPlayerState()).current;
+  const persistedEq = useRef(loadEqualizerSettings()).current;
 
   const [queueIds, setQueueIds] = useState<string[]>(persisted?.queueIds ?? []);
   const [order, setOrder] = useState<string[]>(persisted?.order ?? []);
@@ -86,6 +103,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [shuffle, setShuffle] = useState(persisted?.shuffle ?? false);
   const [repeat, setRepeat] = useState<RepeatMode>(persisted?.repeat ?? 'off');
   const [expanded, setExpanded] = useState(false);
+  const [eqEnabled, setEqEnabledState] = useState(persistedEq.enabled);
+  const [eqGains, setEqGainsState] = useState<number[]>(persistedEq.gains);
+  const [eqPreset, setEqPresetState] = useState<EqualizerPresetId>(persistedEq.preset);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
@@ -93,6 +113,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const pendingSeekRef = useRef<number | null>(null);
   const loadTokenRef = useRef(0);
   const restoredRef = useRef(false);
+  const eqRef = useRef<EqualizerEngine | null>(null);
+  const eqEnabledRef = useRef(eqEnabled);
+  const eqGainsRef = useRef(eqGains);
 
   const orderRef = useRef(order);
   const orderIndexRef = useRef(orderIndex);
@@ -109,10 +132,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audioRef.current) {
       const audio = new Audio();
       audio.preload = 'auto';
+      // Necessário antes de definir `src` para que o Web Audio possa ler
+      // faixas servidas pelo Cloudinary sem as silenciar por CORS.
+      audio.crossOrigin = 'anonymous';
       audio.volume = volumeRef.current;
       audioRef.current = audio;
+      eqRef.current = new EqualizerEngine(audio, {
+        enabled: eqEnabledRef.current,
+        preset: persistedEq.preset,
+        gains: eqGainsRef.current,
+      });
     }
     return audioRef.current;
+  }, [persistedEq.preset]);
+
+  // Cria (ou retoma) o grafo de áudio. Deve correr dentro de um gesto do
+  // utilizador para respeitar a política de autoplay dos navegadores.
+  const primeEqualizer = useCallback(() => {
+    eqRef.current?.ensureGraph();
   }, []);
 
   const currentId = orderIndex >= 0 ? order[orderIndex] ?? null : null;
@@ -130,6 +167,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     currentTimeRef.current = currentTime;
     currentIdRef.current = orderIndex >= 0 ? order[orderIndex] ?? null : null;
   }, [order, orderIndex, queueIds, repeat, shuffle, volume, duration, currentTime]);
+
+  // Equalizador: sincroniza estado, motor de áudio e persistência.
+  useEffect(() => {
+    eqEnabledRef.current = eqEnabled;
+    eqRef.current?.setEnabled(eqEnabled);
+  }, [eqEnabled]);
+
+  useEffect(() => {
+    eqGainsRef.current = eqGains;
+    eqRef.current?.setGains(eqGains);
+  }, [eqGains]);
+
+  useEffect(() => {
+    saveEqualizerSettings({ enabled: eqEnabled, preset: eqPreset, gains: eqGains });
+  }, [eqEnabled, eqPreset, eqGains]);
 
   const loadTrack = useCallback(
     async (id: string, options: { play: boolean; startAt?: number }) => {
@@ -183,6 +235,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setDuration(track.duration || 0);
 
         if (options.play) {
+          primeEqualizer();
           try {
             await audio.play();
           } catch (cause) {
@@ -200,7 +253,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (token === loadTokenRef.current) setIsLoading(false);
       }
     },
-    [getAudio, isOffline, toast, tracksById]
+    [getAudio, isOffline, primeEqualizer, toast, tracksById]
   );
 
   // Restaura a última sessão (faixa pausada, na posição guardada).
@@ -255,7 +308,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         pendingSeekRef.current = null;
       }
     };
-    const onPlay = () => setIsPlaying(true);
+    const onPlay = () => {
+      setIsPlaying(true);
+      eqRef.current?.resume();
+    };
     const onPause = () => {
       setIsPlaying(false);
       currentTimeRef.current = audio.currentTime;
@@ -288,6 +344,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     (trackId: string, contextIds?: string[]) => {
       if (!tracksById.has(trackId)) return;
       const audio = getAudio();
+      primeEqualizer();
 
       if (loadedIdRef.current === trackId && currentIdRef.current === trackId) {
         if (audio.paused) {
@@ -311,13 +368,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setOrderIndex(Math.max(0, nextOrder.indexOf(trackId)));
       void loadTrack(trackId, { play: true });
     },
-    [getAudio, loadTrack, tracks, tracksById]
+    [getAudio, loadTrack, primeEqualizer, tracks, tracksById]
   );
 
   const playCollection = useCallback(
     (trackIds: string[], options: PlayCollectionOptions = {}) => {
       const available = trackIds.filter((id) => tracksById.has(id));
       if (!available.length) return;
+      primeEqualizer();
 
       const shouldShuffle = options.shuffle ?? shuffleRef.current;
       if (options.shuffle) setShuffle(true);
@@ -337,11 +395,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setOrderIndex(start);
       void loadTrack(available[start], { play: true });
     },
-    [loadTrack, tracksById]
+    [loadTrack, primeEqualizer, tracksById]
   );
 
   const togglePlay = useCallback(() => {
     const audio = getAudio();
+    primeEqualizer();
     const activeId = currentIdRef.current;
 
     if (!activeId) {
@@ -362,9 +421,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     } else {
       audio.pause();
     }
-  }, [getAudio, loadTrack, playCollection, toast, tracks]);
+  }, [getAudio, loadTrack, playCollection, primeEqualizer, toast, tracks]);
 
   const next = useCallback(() => {
+    primeEqualizer();
     const ord = orderRef.current;
     if (!ord.length) return;
     const index = orderIndexRef.current;
@@ -384,9 +444,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const audio = getAudio();
     audio.pause();
     if (Number.isFinite(audio.duration)) setCurrentTime(audio.duration);
-  }, [getAudio, loadTrack]);
+  }, [getAudio, loadTrack, primeEqualizer]);
 
   const previous = useCallback(() => {
+    primeEqualizer();
     const audio = getAudio();
     if (audio.currentTime > 3) {
       audio.currentTime = 0;
@@ -412,7 +473,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     audio.currentTime = 0;
     setCurrentTime(0);
-  }, [getAudio, loadTrack]);
+  }, [getAudio, loadTrack, primeEqualizer]);
 
   const handleEnded = useCallback(() => {
     const ord = orderRef.current;
@@ -421,6 +482,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     if (repeatRef.current === 'one') {
       const audio = getAudio();
+      primeEqualizer();
       audio.currentTime = 0;
       void audio.play().catch(() => setIsPlaying(false));
       return;
@@ -440,7 +502,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     setIsPlaying(false);
     setCurrentTime(durationRef.current);
-  }, [getAudio, loadTrack]);
+  }, [getAudio, loadTrack, primeEqualizer]);
 
   useEffect(() => {
     endedHandlerRef.current = handleEnded;
@@ -482,6 +544,54 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.muted = nextMuted;
     setMuted(nextMuted);
   }, [getAudio]);
+
+  const setEqEnabled = useCallback((value: boolean) => {
+    setEqEnabledState(value);
+    eqEnabledRef.current = value;
+    eqRef.current?.setEnabled(value);
+  }, []);
+
+  const setEqGain = useCallback((index: number, value: number) => {
+    if (index < 0 || index >= EQ_BANDS.length) return;
+    setEqGainsState((current) => {
+      const next = [...current];
+      next[index] = clampGain(value);
+      eqGainsRef.current = next;
+      eqRef.current?.setGains(next);
+      return next;
+    });
+    setEqPresetState('custom');
+    // Arrastar um slider liga automaticamente o equalizador.
+    if (!eqEnabledRef.current) {
+      eqEnabledRef.current = true;
+      setEqEnabledState(true);
+      eqRef.current?.setEnabled(true);
+    }
+  }, []);
+
+  const setEqPreset = useCallback((preset: EqualizerPresetId) => {
+    if (preset === 'custom') {
+      setEqPresetState('custom');
+      return;
+    }
+    const found = EQ_PRESETS.find((entry) => entry.id === preset);
+    if (!found) return;
+
+    const gains = [...found.gains];
+    setEqGainsState(gains);
+    eqGainsRef.current = gains;
+    eqRef.current?.setGains(gains);
+    setEqPresetState(preset);
+
+    const enabled = preset !== 'flat';
+    setEqEnabledState(enabled);
+    eqEnabledRef.current = enabled;
+    eqRef.current?.setEnabled(enabled);
+  }, []);
+
+  const resetEq = useCallback(() => {
+    setEqPreset('flat');
+  }, [setEqPreset]);
 
   const toggleShuffle = useCallback(() => {
     const nextValue = !shuffleRef.current;
@@ -528,12 +638,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const jumpTo = useCallback(
     (index: number) => {
+      primeEqualizer();
       const ord = orderRef.current;
       if (index < 0 || index >= ord.length) return;
       setOrderIndex(index);
       void loadTrack(ord[index], { play: true });
     },
-    [loadTrack]
+    [loadTrack, primeEqualizer]
   );
 
   const isCurrent = useCallback((trackId: string) => currentId === trackId, [currentId]);
@@ -775,7 +886,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       shuffle,
       repeat,
       expanded,
+      eqEnabled,
+      eqGains,
+      eqPreset,
       setExpanded,
+      setEqEnabled,
+      setEqGain,
+      setEqPreset,
+      resetEq,
       playTrack,
       playCollection,
       togglePlay,
@@ -804,6 +922,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       shuffle,
       repeat,
       expanded,
+      eqEnabled,
+      eqGains,
+      eqPreset,
+      setEqEnabled,
+      setEqGain,
+      setEqPreset,
+      resetEq,
       playTrack,
       playCollection,
       togglePlay,

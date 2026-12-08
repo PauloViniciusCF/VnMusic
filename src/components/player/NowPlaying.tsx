@@ -10,6 +10,7 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Volume1,
   Volume2,
   VolumeX,
@@ -24,7 +25,7 @@ import { Slider } from '../ui/Slider';
 import { ProgressBar } from './ProgressBar';
 import { LyricsCard } from './LyricsCard';
 
-export function NowPlaying() {
+export function NowPlaying({ onOpenEqualizer }: { onOpenEqualizer?: () => void }) {
   const {
     currentTrack,
     upcoming,
@@ -216,6 +217,18 @@ export function NowPlaying() {
                 <span className="w-10 text-right text-[11px] tabular-nums text-slate-500">
                   {Math.round((muted ? 0 : volume) * 100)}%
                 </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpanded(false);
+                    onOpenEqualizer?.();
+                  }}
+                  className="icon-btn h-8 w-8 text-slate-400"
+                  aria-label="Abrir equalizador"
+                  title="Equalizador"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                </button>
               </div>
 
               <LyricsCard track={currentTrack} currentTime={currentTime} onSeek={seek} />

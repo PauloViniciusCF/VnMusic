@@ -51,6 +51,7 @@ export default function App() {
   });
   const [playlistFormOpen, setPlaylistFormOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [eqFocusToken, setEqFocusToken] = useState(0);
   const scrollRef = useRef<HTMLElement>(null);
   const { isOffline, offlineSim, setOfflineSim, error } = useLibrary();
 
@@ -108,9 +109,30 @@ export default function App() {
     });
   }, []);
 
+  const openEqualizer = useCallback(() => {
+    navigate({ type: 'settings' });
+    setEqFocusToken((token) => token + 1);
+  }, [navigate]);
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [nav.view]);
+
+  // Depois de navegar para as definições, centra o cartão do equalizador.
+  useEffect(() => {
+    if (!eqFocusToken) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const container = scrollRef.current;
+      const target = document.getElementById('equalizador');
+      if (!container || !target) return;
+      const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top;
+      container.scrollTo({
+        top: Math.max(0, container.scrollTop + offset - 16),
+        behavior: 'smooth',
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [eqFocusToken]);
 
   useEffect(() => {
     if (!sidebarOpen) return undefined;
@@ -218,7 +240,7 @@ export default function App() {
       <PlayerBar />
       <MobileNav view={nav.view} onNavigate={navigate} />
 
-      <NowPlaying />
+      <NowPlaying onOpenEqualizer={openEqualizer} />
       <ImportDialog
         open={importState.open}
         onClose={closeImport}

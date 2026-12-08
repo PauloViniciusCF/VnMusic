@@ -233,6 +233,33 @@
   opacity: 0.5;
 }
 
+/* ---------- Equalizador: bandas verticais ---------- */
+.eq-band-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 128px;
+}
+
+.eq-band-slider .slider {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 128px;
+  height: 20px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.eq-band-slider .slider::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.eq-band-slider .slider::-moz-range-thumb {
+  opacity: 1;
+}
+
 /* ---------- Equalizador animado ---------- */
 .eq {
   display: flex;

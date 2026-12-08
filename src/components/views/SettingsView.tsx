@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -13,14 +13,24 @@ import {
   Loader2,
   MonitorDown,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
   Smartphone,
   Trash2,
   Wifi,
   WifiOff,
 } from 'lucide-react';
 import { useLibrary } from '../../context/LibraryProvider';
+import { usePlayer } from '../../context/PlayerProvider';
 import { useToast } from '../../context/ToastProvider';
+import {
+  EQ_BANDS,
+  EQ_MAX_GAIN,
+  EQ_MIN_GAIN,
+  EQ_PRESETS,
+  formatGain,
+} from '../../lib/equalizer';
 import { formatBytes, formatRelative, trackCountLabel } from '../../lib/format';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
@@ -73,6 +83,15 @@ export function SettingsView() {
     downloadedSet,
   } = useLibrary();
   const toast = useToast();
+  const {
+    eqEnabled,
+    eqGains,
+    eqPreset,
+    setEqEnabled,
+    setEqGain,
+    setEqPreset,
+    resetEq,
+  } = usePlayer();
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
 
@@ -183,9 +202,141 @@ export function SettingsView() {
           Definições
         </h1>
         <p className="mt-1.5 text-sm text-slate-400">
-          Aplicação, sincronização na nuvem, downloads offline e privacidade.
+          Equalizador, aplicação, sincronização na nuvem, downloads offline e privacidade.
         </p>
       </header>
+
+      <section
+        id="equalizador"
+        aria-labelledby="equalizador-titulo"
+        className="scroll-mt-24 rounded-2xl border border-white/10 bg-white/5 p-6"
+      >
+        <div className="flex items-start gap-3">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-500/10 text-blue-400">
+            <SlidersHorizontal className="h-4 w-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 id="equalizador-titulo" className="text-sm font-semibold text-white">
+                  Equalizador
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                  Ajusta o som em cinco bandas. As alterações aplicam-se em tempo real, sem
+                  interromper a reprodução.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={eqEnabled}
+                aria-label={eqEnabled ? 'Desligar equalizador' : 'Ligar equalizador'}
+                onClick={() => setEqEnabled(!eqEnabled)}
+                className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition ${
+                  eqEnabled
+                    ? 'border-blue-400/50 bg-blue-500/80'
+                    : 'border-white/15 bg-white/10'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow transition-transform duration-200 ${
+                    eqEnabled ? 'translate-x-[22px]' : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="mt-5">
+              <p className="label">Predefinições</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {EQ_PRESETS.filter((preset) => preset.id !== 'custom').map((preset) => {
+                  const active = eqPreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setEqPreset(preset.id)}
+                      aria-pressed={active}
+                      className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
+                        active
+                          ? 'border-blue-400/40 bg-blue-500/15 text-blue-200'
+                          : 'border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/20 hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+                {eqPreset === 'custom' ? (
+                  <span className="rounded-full border border-blue-400/40 bg-blue-500/15 px-3 py-1.5 text-[11px] font-medium text-blue-200">
+                    Personalizado
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-white/[0.06] bg-surface-950/40 px-2 py-4 sm:px-4">
+              <div className="flex items-start justify-between gap-1">
+                {EQ_BANDS.map((band, index) => {
+                  const value = eqGains[index] ?? 0;
+                  const fill =
+                    ((value - EQ_MIN_GAIN) / (EQ_MAX_GAIN - EQ_MIN_GAIN)) * 100;
+                  return (
+                    <div
+                      key={band.key}
+                      className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
+                    >
+                      <span className="text-[10px] font-semibold tabular-nums text-slate-300">
+                        {formatGain(value)}
+                      </span>
+                      <div className="eq-band-slider">
+                        <input
+                          type="range"
+                          min={EQ_MIN_GAIN}
+                          max={EQ_MAX_GAIN}
+                          step={1}
+                          value={value}
+                          onChange={(event) => setEqGain(index, Number(event.target.value))}
+                          aria-label={`${band.name} (${band.label})`}
+                          aria-valuetext={formatGain(value)}
+                          style={{ '--fill': `${fill}%` } as CSSProperties}
+                          className="slider"
+                        />
+                      </div>
+                      <span className="text-[10px] font-medium text-slate-400">{band.label}</span>
+                      <span className="hidden text-[9px] uppercase tracking-wide text-slate-600 sm:block">
+                        {band.name}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    eqEnabled ? 'bg-blue-400' : 'bg-slate-600'
+                  }`}
+                  aria-hidden
+                />
+                {eqEnabled
+                  ? 'Ativo — alterações aplicadas em tempo real'
+                  : 'Desligado — áudio sem equalização'}
+              </p>
+              <button
+                type="button"
+                onClick={resetEq}
+                className="btn btn-outline h-8 px-3 text-[11px]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Resetar
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <Section
         title="Aplicação instalável"
