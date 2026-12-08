@@ -20,6 +20,7 @@ interface TrackRow {
   audio_url: string | null;
   cover_url: string | null;
   has_cover: boolean;
+  lyrics?: string | null;
 }
 
 interface PlaylistRow {
@@ -53,11 +54,12 @@ function rowToTrack(row: TrackRow): Track {
     audioUrl: row.audio_url ?? null,
     coverUrl: row.cover_url ?? null,
     remote: true,
+    lyrics: typeof row.lyrics === 'string' && row.lyrics.trim() ? row.lyrics : undefined,
   };
 }
 
 function trackToRow(track: Track): TrackRow {
-  return {
+  const row: TrackRow = {
     id: track.id,
     title: track.title,
     artist: track.artist,
@@ -72,6 +74,12 @@ function trackToRow(track: Track): TrackRow {
     cover_url: track.coverUrl ?? null,
     has_cover: track.hasCover,
   };
+
+  // Só envia a letra quando existe, para continuar compatível com projetos
+  // Supabase que ainda não tenham a coluna `lyrics`.
+  if (track.lyrics?.trim()) row.lyrics = track.lyrics;
+
+  return row;
 }
 
 function rowToPlaylist(row: PlaylistRow): Playlist {
@@ -143,9 +151,19 @@ export async function uploadTrackAssets(
 }
 
 export async function saveRemoteTrack(track: Track): Promise<void> {
-  const { error } = await client()
+  const row = trackToRow(track);
+  let { error } = await client()
     .from(TRACKS_TABLE)
-    .upsert(trackToRow(track), { onConflict: 'id' });
+    .upsert(row, { onConflict: 'id' });
+
+  // Compatibilidade: se a coluna `lyrics` ainda não existir no projeto
+  // Supabase, guarda os metadados sem a letra em vez de falhar por completo.
+  if (error && row.lyrics && /lyrics/i.test(error.message)) {
+    const fallback = { ...row };
+    delete fallback.lyrics;
+    ({ error } = await client().from(TRACKS_TABLE).upsert(fallback, { onConflict: 'id' }));
+  }
+
   if (error) throw new Error(`Falha ao guardar a música na nuvem: ${error.message}`);
 }
 

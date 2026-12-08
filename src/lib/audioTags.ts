@@ -73,6 +73,101 @@ function cleanText(value: string): string {
     .trim();
 }
 
+/** Preserva as quebras de linha das letras (ao contrário de `cleanText`). */
+function normalizeLyricText(value: string): string {
+  return value
+    .replace(/\r\n?/g, '\n')
+    .replace(/\0/g, '')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function terminatorLength(encoding: number): number {
+  return encoding === 1 || encoding === 2 ? 2 : 1;
+}
+
+/** Índice do terminador (zero) a partir de `start`, conforme a codificação. */
+function findTerminator(bytes: Uint8Array, start: number, encoding: number): number {
+  if (encoding === 1 || encoding === 2) {
+    for (let i = start; i + 1 < bytes.length; i += 2) {
+      if (bytes[i] === 0 && bytes[i + 1] === 0) return i;
+    }
+    return -1;
+  }
+  for (let i = start; i < bytes.length; i += 1) {
+    if (bytes[i] === 0) return i;
+  }
+  return -1;
+}
+
+function formatLrcTimestamp(milliseconds: number): string {
+  const centiseconds = Math.max(0, Math.round(milliseconds / 10));
+  const seconds = Math.floor(centiseconds / 100);
+  const minutes = Math.floor(seconds / 60);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(minutes)}:${pad(seconds % 60)}.${pad(centiseconds % 100)}`;
+}
+
+/** USLT: letra não sincronizada (pode já conter timestamps LRC). */
+function parseUsltFrame(frame: Uint8Array): string | undefined {
+  if (frame.length < 5) return undefined;
+  const encoding = frame[0];
+  if (encoding > 3) return undefined;
+  const descriptorEnd = findTerminator(frame, 4, encoding);
+  const start =
+    descriptorEnd < 0 ? frame.length : descriptorEnd + terminatorLength(encoding);
+  const text = normalizeLyricText(decodeText(frame.subarray(start), encoding));
+  return text || undefined;
+}
+
+/** SYLT: letra sincronizada por timestamps; convertida para LRC. */
+function parseSyltFrame(frame: Uint8Array): string | undefined {
+  if (frame.length < 7) return undefined;
+  const encoding = frame[0];
+  if (encoding > 3) return undefined;
+  const timestampFormat = frame[4];
+  // 1 = frames MPEG (não convertemos com fiabilidade); 2 = milissegundos.
+  if (timestampFormat !== 2) return undefined;
+
+  const descriptorEnd = findTerminator(frame, 6, encoding);
+  let offset = descriptorEnd < 0 ? frame.length : descriptorEnd + terminatorLength(encoding);
+  const lines: string[] = [];
+
+  while (offset + 1 < frame.length) {
+    const textEnd = findTerminator(frame, offset, encoding);
+    if (textEnd < 0) break;
+    const text = normalizeLyricText(decodeText(frame.subarray(offset, textEnd), encoding));
+    offset = textEnd + terminatorLength(encoding);
+    if (offset + 4 > frame.length) break;
+    const milliseconds = readUint32BE(frame, offset);
+    offset += 4;
+    if (!text) continue;
+    lines.push(`[${formatLrcTimestamp(milliseconds)}] ${text}`);
+  }
+
+  return lines.length ? lines.join('\n') : undefined;
+}
+
+/** TXXX com descrição "LYRICS" (usado por alguns editores). */
+function parseTxxxLyrics(frame: Uint8Array): string | undefined {
+  if (frame.length < 2) return undefined;
+  const encoding = frame[0];
+  if (encoding > 3) return undefined;
+  const descriptionEnd = findTerminator(frame, 1, encoding);
+  if (descriptionEnd < 0) return undefined;
+  const description = decodeText(frame.subarray(1, descriptionEnd), encoding)
+    .trim()
+    .toLowerCase();
+  if (!/^(lyrics|unsynced ?lyrics|synced ?lyrics|uslt)$/.test(description)) return undefined;
+  const text = normalizeLyricText(
+    decodeText(frame.subarray(descriptionEnd + terminatorLength(encoding)), encoding)
+  );
+  return text || undefined;
+}
+
 function decodeLatin1(bytes: Uint8Array): string {
   return latin1.decode(bytes);
 }
@@ -245,6 +340,19 @@ function parseId3v2Tag(tag: Uint8Array): AudioTags | null {
       continue;
     }
 
+    if (id === 'USLT' || id === 'SYLT' || id === 'TXXX') {
+      if (!tags.lyrics) {
+        const lyrics =
+          id === 'USLT'
+            ? parseUsltFrame(frame)
+            : id === 'SYLT'
+              ? parseSyltFrame(frame)
+              : parseTxxxLyrics(frame);
+        if (lyrics) tags.lyrics = lyrics;
+      }
+      continue;
+    }
+
     const field = TEXT_FRAME_MAP[id];
     if (field && frame.length >= 2) {
       const encoding = frame[0];
@@ -308,7 +416,17 @@ function parseVorbisComments(block: Uint8Array, tags: AudioTags): void {
     const separator = entry.indexOf('=');
     if (separator <= 0) continue;
     const key = entry.slice(0, separator).toUpperCase();
-    const value = cleanText(entry.slice(separator + 1));
+    const rawValue = entry.slice(separator + 1);
+
+    if (key === 'LYRICS' || key === 'UNSYNCEDLYRICS' || key === 'SYNCEDLYRICS') {
+      if (!tags.lyrics) {
+        const lyrics = normalizeLyricText(rawValue);
+        if (lyrics) tags.lyrics = lyrics;
+      }
+      continue;
+    }
+
+    const value = cleanText(rawValue);
     if (!value) continue;
 
     switch (key) {
@@ -405,7 +523,7 @@ function parseFlac(bytes: Uint8Array): AudioTags | null {
 /* Leitura e duração                                                         */
 /* ------------------------------------------------------------------------ */
 
-export async function readAudioTags(file: File): Promise<AudioTags> {
+export async function readAudioTags(file: Blob & { name?: string }): Promise<AudioTags> {
   try {
     const head = new Uint8Array(await file.slice(0, 10).arrayBuffer());
 
@@ -431,7 +549,7 @@ export async function readAudioTags(file: File): Promise<AudioTags> {
       if (Object.keys(id3v1).length) return id3v1;
     }
   } catch (error) {
-    console.warn(`Falha ao ler metadados de ${file.name}:`, error);
+    console.warn(`Falha ao ler metadados de ${file.name ?? 'ficheiro local'}:`, error);
   }
 
   return {};

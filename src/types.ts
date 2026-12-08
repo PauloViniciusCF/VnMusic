@@ -18,6 +18,11 @@ export interface Track {
   coverUrl?: string | null;
   /** Verdadeiro quando os metadados estão sincronizados com o Supabase. */
   remote?: boolean;
+  /**
+   * Letra embutida no ficheiro (USLT/SYLT/Vorbis comments). Pode estar em
+   * formato LRC sincronizado ou apenas texto simples.
+   */
+  lyrics?: string | null;
 }
 
 export interface Playlist {
@@ -90,6 +95,8 @@ export interface AudioTags {
   year?: string;
   trackNumber?: string;
   cover?: Blob;
+  /** Letra encontrada nas tags do ficheiro (LRC ou texto simples). */
+  lyrics?: string;
 }
 
 export interface PlaylistFormValues {

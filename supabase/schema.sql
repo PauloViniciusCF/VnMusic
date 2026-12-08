@@ -19,7 +19,8 @@ create table if not exists public.tracks (
   added_at bigint not null default (extract(epoch from now()) * 1000)::bigint,
   audio_url text,
   cover_url text,
-  has_cover boolean not null default false
+  has_cover boolean not null default false,
+  lyrics text
 );
 
 -- Acrescenta colunas que faltem em tabelas já existentes.
@@ -35,6 +36,7 @@ alter table public.tracks add column if not exists added_at bigint;
 alter table public.tracks add column if not exists audio_url text;
 alter table public.tracks add column if not exists cover_url text;
 alter table public.tracks add column if not exists has_cover boolean default false;
+alter table public.tracks add column if not exists lyrics text;
 
 create table if not exists public.playlists (
   id text primary key,

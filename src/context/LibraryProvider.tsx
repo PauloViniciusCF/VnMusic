@@ -849,6 +849,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
             addedAt: Date.now(),
             hasCover: Boolean(tags.cover),
             remote: false,
+            lyrics: tags.lyrics?.trim() || undefined,
           };
 
           let storedLocally = false;

@@ -29,6 +29,8 @@ Oferecer uma experiência de streaming pessoal, rápida e acessível em qualquer
 - **Sincronização entre dispositivos** — músicas e playlists são guardadas no Supabase e
   propagadas em tempo real.
 - **Downloads offline** — botão por música e por playlist; o áudio é guardado no IndexedDB local.
+- **Letras sincronizadas** — letras LRC embutidas nas tags (USLT/SYLT/Vorbis comments) ou obtidas
+  automaticamente no LRCLIB; a frase ativa é destacada, com scroll suave e clique para saltar.
 - **Playlists completas** — criar, renomear, editar, adicionar/remover músicas e eliminar.
 - **Músicas curtidas** — acesso rápido às favoritas.
 - **Pesquisa instantânea** — por título, artista, álbum ou playlist, ignorando acentos.
@@ -61,6 +63,7 @@ Oferecer uma experiência de streaming pessoal, rápida e acessível em qualquer
 Browser (React + TypeScript)
 ├─ Supabase  →  metadados de músicas e playlists, sincronização Realtime
 ├─ Cloudinary → áudio e capas (URLs públicos)
+├─ LRCLIB    →  letras sincronizadas (fallback quando não existem nas tags)
 └─ IndexedDB → downloads offline, capas e metadados em cache
 ```
 
@@ -114,6 +117,7 @@ VITE_CLOUDINARY_UPLOAD_PRESET=xxxx
 1. Cria um projeto em [supabase.com](https://supabase.com).
 2. Executa o conteúdo de [`supabase/schema.sql`](./supabase/schema.sql) no **SQL Editor**.
    O script cria as tabelas `tracks` e `playlists`, as permissões/RLS e a publicação Realtime.
+   Se o projeto já existia, volta a correr o script para acrescentar a coluna `lyrics`.
 3. Copia o URL do projeto e a chave pública para o `.env`.
 
 ### Cloudinary
@@ -140,6 +144,8 @@ VITE_CLOUDINARY_UPLOAD_PRESET=xxxx
 | Dados                                   | Localização                                    |
 | --------------------------------------- | ---------------------------------------------- |
 | Metadados de músicas e playlists        | Supabase (`tracks`, `playlists`)               |
+| Letras embutidas nas tags               | Supabase (`tracks.lyrics`) + IndexedDB         |
+| Letras obtidas no LRCLIB                | Cache local (localStorage)                     |
 | Áudio e capas na nuvem                  | Cloudinary                                     |
 | Downloads offline, capas e cache local  | IndexedDB (`vnmusic`)                          |
 | Playlists, curtidas e definições locais | localStorage                                   |
@@ -155,6 +161,8 @@ VITE_CLOUDINARY_UPLOAD_PRESET=xxxx
 - Sem contas de utilizador e sem rastreio publicitário.
 - Os ficheiros são enviados apenas para os serviços configurados pelo proprietário (Cloudinary e
   Supabase).
+- Quando a música não traz letra nas tags, apenas o título e o artista são enviados ao
+  [LRCLIB](https://lrclib.net) para procurar a letra; o resultado fica em cache local.
 - Nenhum dado é partilhado com terceiros para além desses serviços.
 
 ---

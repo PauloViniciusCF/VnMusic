@@ -22,6 +22,7 @@ import { Cover } from '../ui/Cover';
 import { Eq } from '../ui/Eq';
 import { Slider } from '../ui/Slider';
 import { ProgressBar } from './ProgressBar';
+import { LyricsCard } from './LyricsCard';
 
 export function NowPlaying() {
   const {
@@ -45,6 +46,7 @@ export function NowPlaying() {
     cycleRepeat,
     currentTime,
     duration,
+    seek,
   } = usePlayer();
   const { likedSet, toggleLike } = useLibrary();
   const toast = useToast();
@@ -215,6 +217,8 @@ export function NowPlaying() {
                   {Math.round((muted ? 0 : volume) * 100)}%
                 </span>
               </div>
+
+              <LyricsCard track={currentTrack} currentTime={currentTime} onSeek={seek} />
 
               {upcoming.length > 0 ? (
                 <section className="mt-8 border-t border-white/[0.06] pt-5">
